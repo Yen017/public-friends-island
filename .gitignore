@@ -1,0 +1,13 @@
+*.db
+*.sqlite3
+friends island app backup .py
+index backupv3.html
+index copy.v4.html
+index.backupv2.html
+original.clean.html
+pm
+__pycache__/
+*.pyc
+.env
+.vscode/
+profile.py
