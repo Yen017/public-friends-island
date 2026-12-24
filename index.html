@@ -2864,11 +2864,11 @@
           <div class="easter-egg-desc">螢幕上正在播放可愛小卡通！可以切換 3 個不同頻道喔：</div>
           <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
             <button class="btn btn-secondary" style="padding:5px 10px; font-size:12px;" onclick="switchMacChannel(0)">🐱 小貓衝浪</button>
-            <button class="btn btn-secondary" style="padding:5px 10px; font-size:12px;" onclick="switchMacChannel(1)">✏️ TS 手繪卡通 2</button>
+            <button class="btn btn-secondary" style="padding:5px 10px; font-size:12px;" onclick="switchMacChannel(1)">👻 TS 小幽靈溜滑板</button>
             <button class="btn btn-secondary" style="padding:5px 10px; font-size:12px;" onclick="switchMacChannel(2)">🎬 美式復古卡通</button>
           </div>
           <div class="macbook-frame">
-            <canvas id="macCartoonCanvas" class="macbook-screen" width="380" height="150"></canvas>
+            <canvas id="macCartoonCanvas" class="macbook-screen" width="760" height="300"></canvas>
             <div class="macbook-base"></div>
           </div>
         `;
@@ -3091,17 +3091,129 @@
       }, pick);
     }
 
-    // TS MacBook 3 頻道動畫（Ch.2 已更換為方格筆記本手繪 2D 塗鴉小人物動畫）
-    const tsDoodleImg = new Image();
-    tsDoodleImg.src = "/assets/ts_doodle.png";
-    let currentMacChannel = 0;
-    const doodleStars = [
-      { x: 110, y: 42, phase: 0 },
-      { x: 265, y: 36, phase: 1.5 },
-      { x: 325, y: 58, phase: 3.1 }
-    ];
+    // TS MacBook 3 頻道動畫（Ch.2：TS 手繪小幽靈一邊溜滑板、一邊晃著朝上的鈴蘭）
+    // ts_ghost.webp 是從 TS 原圖拆出的圖層。
+    // 每個圖層：[圖檔 x, y, 寬, 高, 原圖 x, y, 寬, 高]，下方座標皆以 800×800 原圖為準
+    const tsGhostImg = new Image();
+    tsGhostImg.src = "/assets/ts_ghost.webp";
+    const TS_GHOST_PARTS = {
+      body: [0, 0, 338, 300, 56, 71, 564, 500],
+      board: [0, 302, 257, 160, 279, 478, 428, 267],
+      back: [259, 302, 115, 50, 538, 342, 192, 84],
+      leaf: [376, 302, 71, 81, 382, 349, 71, 81],
+      bell: [449, 302, 43, 42, 474, 464, 43, 42],
+      hand: [494, 302, 50, 55, 462, 296, 50, 55]
+    };
 
-    function switchMacChannel(ch) { currentMacChannel = ch; }
+    function drawGhostPart(ctx, name) {
+      const [sx, sy, sw, sh, x, y, w, h] = TS_GHOST_PARTS[name];
+      ctx.drawImage(tsGhostImg, sx, sy, sw, sh, x, y, w, h);
+    }
+
+    function rotateAround(ctx, x, y, angle) {
+      ctx.translate(x, y); ctx.rotate(angle); ctx.translate(-x, -y);
+    }
+
+    // 以手握處為原點，往上畫出花莖、葉子與三朵鈴蘭
+    function drawGhostFlower(ctx, t) {
+      ctx.save();
+      ctx.translate(484, 326);
+      ctx.rotate(0.12 + Math.sin(t * 3.4) * 0.24);
+      ctx.strokeStyle = "#769232";
+      ctx.lineCap = "round";
+
+      // 葉子：把原圖朝下的葉子上下翻轉
+      ctx.save();
+      ctx.rotate(-0.1 + Math.sin(t * 3.4 - 0.5) * 0.06);
+      ctx.scale(1.5, -1.5);
+      ctx.translate(-440, -356);
+      drawGhostPart(ctx, "leaf");
+      ctx.restore();
+
+      ctx.lineWidth = 13;
+      ctx.beginPath(); ctx.moveTo(0, 14); ctx.quadraticCurveTo(-6, -150, 42, -238); ctx.stroke();
+
+      const bells = [[42, -238, 92, -226], [15, -180, 78, -158], [2, -122, 60, -92]];
+      bells.forEach(([x, y, bx, by], i) => {
+        ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(bx - 8, y - 14, bx, by); ctx.stroke();
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(0.25 - Math.sin(t * 3.4 - 0.7 - i * 0.35) * 0.38);
+        ctx.scale(1.55, 1.55);
+        ctx.translate(-487, -468);
+        drawGhostPart(ctx, "bell");
+        ctx.restore();
+      });
+      ctx.restore();
+    }
+
+    function drawSkatingGhost(ctx, t) {
+      const push = Math.sin(t * 2.6);
+
+      // 滑板與站立腳
+      drawGhostPart(ctx, "board");
+
+      // 身體以站立腳為軸心輕輕搖擺，後腳跟著踢動
+      ctx.save();
+      rotateAround(ctx, 450, 600, push * 0.035);
+      ctx.translate(0, Math.sin(t * 5.2) * 4);
+
+      ctx.save();
+      rotateAround(ctx, 555, 360, push * 0.16);
+      drawGhostPart(ctx, "back");
+      ctx.restore();
+
+      drawGhostPart(ctx, "body");
+
+      // 眨眼
+      if (t % 3.2 > 3.05) {
+        ctx.fillStyle = "#fefadf";
+        ctx.fillRect(148, 164, 24, 30);
+        ctx.fillRect(206, 150, 31, 32);
+        ctx.strokeStyle = "#6b8a2e"; ctx.lineWidth = 6; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(152, 181); ctx.lineTo(168, 180); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(212, 168); ctx.lineTo(232, 166); ctx.stroke();
+      }
+
+      drawGhostFlower(ctx, t);
+      drawGhostPart(ctx, "hand");
+      ctx.restore();
+    }
+
+    // 在筆電螢幕上播放小幽靈；ctx 進來時的座標為 380×150
+    function drawGhostChannel(ctx, cvs, t) {
+      // 螢幕會被 CSS 拉寬，改用實際顯示的像素當座標，小幽靈才不會變形
+      const w = cvs.clientWidth || 380, h = cvs.clientHeight || 165;
+      const scale = h / 715;
+      // 角色面向左，因此由右往左滑；滑出畫面後從右側再進場
+      const x = w - (w * 0.62 + t * 75) % (w + 880 * scale);
+
+      ctx.save();
+      ctx.scale(380 / w, 150 / h);
+      ctx.fillStyle = "#d3cd76";
+      ctx.fillRect(0, 0, w, h);
+      if (tsGhostImg.complete && tsGhostImg.naturalWidth > 0) {
+        ctx.translate(x, -48 * scale);
+        ctx.scale(scale, scale);
+
+        // 滑板後方的速度線
+        ctx.strokeStyle = "rgba(255, 253, 235, 0.75)";
+        ctx.lineCap = "round"; ctx.lineWidth = 8;
+        [[728, 690, 90], [745, 722, 55]].forEach(([lx, ly, len], i) => {
+          const l = len + Math.sin(t * 9 + i * 2) * 22;
+          ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + l, ly); ctx.stroke();
+        });
+
+        drawSkatingGhost(ctx, t);
+      }
+      ctx.restore();
+    }
+
+    let currentMacChannel = 0;
+    let macChannelStart = 0;
+
+    function switchMacChannel(ch) { currentMacChannel = ch; macChannelStart = performance.now(); }
     function startMacbookCartoon(ch) {
       currentMacChannel = ch;
       if (laptopAnimFrame) cancelAnimationFrame(laptopAnimFrame);
@@ -3111,6 +3223,7 @@
         const cvs = document.getElementById("macCartoonCanvas");
         if (!cvs) return;
         const ctx = cvs.getContext("2d");
+        ctx.setTransform(2, 0, 0, 2, 0, 0); // 畫布為 2 倍解析度，座標仍是 380×150
         frame++;
 
         if (currentMacChannel === 0) {
@@ -3131,113 +3244,8 @@
           ctx.fillText("Ch.1 海邊小貓衝浪中 ~ 🌊", 14, 22);
 
         } else if (currentMacChannel === 1) {
-          // Ch.2 更換版：手繪筆記本方格紙 2D 塗鴉小人物（舉咖啡蹦跳＋追星星＋手繪線條抖動感）
-          ctx.fillStyle = "#fffdf6";
-          ctx.fillRect(0, 0, 380, 150);
-
-          // 手繪淡藍方格線
-          ctx.strokeStyle = "#e3eef5";
-          ctx.lineWidth = 1;
-          for (let gx = 0; gx < 380; gx += 18) {
-            ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 150); ctx.stroke();
-          }
-          for (let gy = 0; gy < 150; gy += 18) {
-            ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(380, gy); ctx.stroke();
-          }
-
-          // 手繪地面波浪線
-          ctx.strokeStyle = "#2b303a";
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          for (let x = 0; x <= 380; x += 12) {
-            const wy = 122 + Math.sin((x + frame * 3) * 0.06) * 2;
-            if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
-          }
-          ctx.stroke();
-
-          // 漂浮手繪小星星
-          doodleStars.forEach(st => {
-            const sy = st.y + Math.sin(frame * 0.08 + st.phase) * 5;
-            ctx.fillStyle = "#ffd166";
-            ctx.strokeStyle = "#2b303a";
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.arc(st.x, sy, 5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-          });
-
-          const charX = ((frame * 2.1) % 430) - 25;
-          const hop = Math.abs(Math.sin(frame * 0.22)) * 12;
-          const baseY = 121 - hop;
-
-          ctx.save();
-          ctx.translate(charX, baseY);
-
-          if (tsDoodleImg.complete && tsDoodleImg.naturalWidth > 0) {
-            const targetH = 68;
-            const ratio = tsDoodleImg.naturalWidth / tsDoodleImg.naturalHeight;
-            ctx.drawImage(tsDoodleImg, -(targetH * ratio) / 2, -targetH, targetH * ratio, targetH);
-          } else {
-            // 手繪塗鴉 2D 小人物（圓臉＋呆毛＋條紋上衣＋舉咖啡杯＋蹦跳小短腿）
-            const legSwing = Math.sin(frame * 0.22) * 9;
-            ctx.strokeStyle = "#22252a";
-            ctx.lineWidth = 2.6;
-            ctx.lineCap = "round";
-
-            // 蹦跳雙腿
-            ctx.beginPath(); ctx.moveTo(-5, -16); ctx.lineTo(-8 - legSwing, 0); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(5, -16); ctx.lineTo(8 + legSwing, 0); ctx.stroke();
-
-            // 可愛圓身小上衣
-            ctx.fillStyle = "#90dbf4";
-            ctx.beginPath();
-            ctx.roundRect(-12, -38, 24, 23, 8);
-            ctx.fill();
-            ctx.stroke();
-
-            // 左手擺動＋右手舉外帶咖啡杯
-            ctx.beginPath(); ctx.moveTo(-12, -32); ctx.lineTo(-20, -22 - legSwing * 0.4); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(12, -32); ctx.lineTo(21, -38 + legSwing * 0.3); ctx.stroke();
-            ctx.fillStyle = "#d9a875";
-            ctx.fillRect(18, -46, 8, 10);
-            ctx.strokeRect(18, -46, 8, 10);
-
-            // 大圓頭＋兩根俏皮呆毛
-            ctx.fillStyle = "#ffffff";
-            ctx.beginPath();
-            ctx.arc(0, -53, 15, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-
-            ctx.beginPath();
-            ctx.moveTo(-2, -68); ctx.quadraticCurveTo(-7, -76, -1, -78);
-            ctx.moveTo(2, -68); ctx.quadraticCurveTo(8, -75, 5, -77);
-            ctx.stroke();
-
-            // 眨眼與開心笑容＋腮紅
-            ctx.fillStyle = "#22252a";
-            const isBlink = (frame % 75) < 5;
-            if (isBlink) {
-              ctx.beginPath(); ctx.moveTo(-7, -54); ctx.lineTo(-2, -54); ctx.stroke();
-              ctx.beginPath(); ctx.moveTo(3, -54); ctx.lineTo(8, -54); ctx.stroke();
-            } else {
-              ctx.beginPath(); ctx.arc(-4.5, -54, 1.8, 0, Math.PI * 2); ctx.fill();
-              ctx.beginPath(); ctx.arc(5.5, -54, 1.8, 0, Math.PI * 2); ctx.fill();
-            }
-            ctx.fillStyle = "#ff9ebb";
-            ctx.beginPath(); ctx.arc(-9, -49, 2.5, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(9.5, -49, 2.5, 0, Math.PI * 2); ctx.fill();
-
-            ctx.beginPath();
-            ctx.arc(0.5, -49, 4, 0.15 * Math.PI, 0.85 * Math.PI);
-            ctx.stroke();
-          }
-          ctx.restore();
-
-          ctx.fillStyle = "#22252a";
-          ctx.font = "bold 12.5px sans-serif";
-          ctx.fillText("Ch.2 TS 手繪塗鴉小人物 · 咖啡滿電奔跑中 ☕✏️", 12, 20);
+          // Ch.2 TS 小幽靈溜滑板
+          drawGhostChannel(ctx, cvs, (performance.now() - macChannelStart) / 1000);
 
         } else {
           // Ch.3 美式復古橡皮管卡通頻道
